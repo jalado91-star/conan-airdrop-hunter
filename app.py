@@ -200,7 +200,7 @@ PAGE = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1d2a6b 0,transparent 60%),radial-gradient(800px 400px at 0 0,#3b1454 0,transparent 55%),#070b18;color:#e8ecff;margin:0;padding:20px;max-width:920px;margin-inline:auto;min-height:100vh}
 .hero{text-align:center;padding:38px 16px 10px;animation:fade .8s ease both}
-.hero .mascot{font-size:3.4rem;display:inline-block;animation:bob 3s ease-in-out infinite}
+.hero .mascot{width:min(180px,44vw);height:auto;border-radius:28px;border:2px solid #33428a;box-shadow:0 18px 44px rgba(59,91,255,.35);display:inline-block;animation:bob 3s ease-in-out infinite}
 h1{font-size:clamp(1.9rem,6vw,2.9rem);margin:.15em 0;background:linear-gradient(90deg,#8ab4ff,#c084fc,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em}
 .tagline{font-size:clamp(1rem,3.5vw,1.2rem);color:#c9d2f2;margin:.2em 0}
 .pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
@@ -224,7 +224,7 @@ small{color:#93a0c9}p{margin:.5em 0;color:#d5dbf5}a{color:#8ab4ff}
 .hist{background:#0e1430;border:1px dashed #33428a;border-radius:14px;padding:14px 16px;margin:18px 0}
 .hist li{margin:4px 0;color:#c9d2f2}footer{color:#7784ad;font-size:.85rem;margin-top:24px;line-height:1.6}
 </style></head><body>
-<div class=hero><span class=mascot>🕵️</span>
+<div class=hero><img class=mascot src=/mascot.webp alt="Detective Conan holding a magnifying glass" width=512 height=512>
 <h1>Conan Airdrop Hunter</h1>
 <p class=tagline>Free quests first. Meme rugs flagged. Zero deposits, ever.</p>
 <div class=pills><span class=pill>🎄 Fly.io Hack-mas</span><span class=pill>🧚 Runs on a Sprite</span>
@@ -256,6 +256,18 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self._send(200, "ok", "text/plain")
+        if self.path == "/mascot.webp":
+            try:
+                with open(os.path.join(os.path.dirname(__file__), "mascot.webp"), "rb") as f:
+                    b = f.read()
+            except Exception:
+                return self._send(404, "not found", "text/plain")
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers(); self.wfile.write(b)
+            return
         if self.path == "/api/connector":
             return self._send(200, json.dumps(connector_status(), indent=2, default=str), "application/json")
         report = scan()
