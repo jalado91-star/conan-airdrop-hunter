@@ -182,6 +182,49 @@ def cat_of(l):
     if (l.get("metrics") or {}).get("volume_h24",0) > 100000: return "hot"
     return "potential"
 
+BANNERS = {
+    "Zentra": ("🏦", "ZENTRA", "Season 1 · Quest XP", "#0f766e", "#134e4a", "#5eead4"),
+    "Polyester": ("📈", "POLYESTER", "Testnet · Paper Trading", "#1d4ed8", "#172554", "#7dd3fc"),
+    "Bullgem": ("💎", "BULLGEM", "Free Mining · GEMS", "#7c3aed", "#3b0764", "#f0abfc"),
+    "Wide Worlds": ("🎬", "WIDE WORLDS", "Creator Campaigns", "#c2410c", "#431407", "#fdba74"),
+    "RollerCoin": ("🪙", "ROLLERCOIN", "Free Events · Mini Games", "#b45309", "#451a03", "#fcd34d"),
+}
+TOKEN_PALETTES = [
+    ("#7c2d12", "#431407", "#fdba74"), ("#831843", "#500724", "#f9a8d4"),
+    ("#365314", "#1a2e05", "#bef264"), ("#164e63", "#083344", "#67e8f9"),
+    ("#4c1d95", "#2e1065", "#c4b5fd"), ("#7f1d1d", "#450a0a", "#fca5a5"),
+    ("#713f12", "#422006", "#fde68a"), ("#134e4a", "#042f2e", "#5eead4"),
+]
+
+def banner(l):
+    """Luxurious inline CSS/SVG banner for every lead card. No external images."""
+    name = l.get("name", "")
+    theme = next((v for k, v in BANNERS.items() if name.startswith(k)), None)
+    if theme:
+        icon, title, sub, c1, c2, accent = theme
+    else:
+        symbol = name.split(" — ")[0].split(" (")[0].strip() or "?"
+        title = symbol.upper()[:14]
+        icon = "🔎"
+        sub = (l.get("kind", "meme watch") + " · safety " + str(l.get("score", 0)) + "/100")
+        c1, c2, accent = TOKEN_PALETTES[sum(title.encode()) % len(TOKEN_PALETTES)]
+    return (
+        '<div class=banner role=img aria-label="Banner ' + html.escape(title) + '" '
+        'style="background:radial-gradient(120% 160% at 85% -20%,' + accent + '55,transparent 55%),'
+        'linear-gradient(115deg,' + c1 + ',' + c2 + ' 72%)">'
+        '<svg class=banner-art viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden=true>'
+        '<defs><pattern id=bp' + str(sum(title.encode()) % 99999) + ' width=26 height=26 patternUnits=userSpaceOnUse patternTransform="rotate(24)">'
+        '<path d="M0 0H26" stroke="' + accent + '" stroke-opacity=.16 stroke-width=7/></pattern></defs>'
+        '<rect width=400 height=120 fill="url(#bp' + str(sum(title.encode()) % 99999) + ')"/>'
+        '<circle cx=348 cy=8 r=64 fill=none stroke="' + accent + '" stroke-opacity=.5 stroke-width=1.5/>'
+        '<circle cx=348 cy=8 r=44 fill=none stroke="' + accent + '" stroke-opacity=.35 stroke-width=1.5/>'
+        '<path d="M0 96 C70 70 120 108 190 84 S330 52 400 76" fill=none stroke="' + accent +
+        '" stroke-opacity=.65 stroke-width=2.5/></svg>'
+        '<span class=banner-icon>' + icon + '</span>'
+        '<span class=banner-text><b>' + html.escape(title) + '</b><small>' + html.escape(sub) + '</small></span>'
+        '<span class=banner-score>' + str(l.get("score", 0)) + '<small>/100</small></span>'
+        '<span class=banner-shine></span></div>')
+
 def card(l, i=0):
     risk = l.get("risk", "")
     cls = "free" if risk == "FREE" else "extreme" if "EXTREME" in risk else "high" if "HIGH" in risk else "risky"
@@ -199,6 +242,7 @@ def card(l, i=0):
     kyc = '<span class=kyc>No KYC</span>' if cls == "free" else '<span class=kyc warn>Watch only</span>'
     return ('<article class="card ' + cls + '" data-cat="' + cat_of(l) + '" data-score="' + str(l["score"]) +
             '" data-name="' + html.escape(l["name"].lower()) + '" style="animation-delay:' + str(round(i*0.05,2)) + 's">'
+            + banner(l) + '<div class=cardbody>'
             '<div class=cardtop><span class="badge ' + badge[1] + '">' + badge[0] + '</span>' + age + kyc + '</div>'
             '<h3>' + html.escape(l["name"]) + '</h3>'
             '<div class=meta-line>' + html.escape(l["kind"]) + ' · ' + html.escape(l["cost"]) + ' · ' + html.escape(l["source"]) + '</div>'
@@ -209,7 +253,7 @@ def card(l, i=0):
             '<p>' + html.escape(l["note"]) + '</p>' + metrics + flags +
             '<div class=actions><a class=claim href="' + html.escape(l["url"]) + '" target=_blank rel=noopener>' +
             ('Join free ↗' if cls == "free" else 'Inspect ↗') + '</a>'
-            '<span class=stamp>' + {"free":"SAFE","extreme":"WANTED","high":"SUSPECT","risky":"SUSPECT"}[cls] + '</span></div></article>')
+            '<span class=stamp>' + {"free":"SAFE","extreme":"WANTED","high":"SUSPECT","risky":"SUSPECT"}[cls] + '</span></div></div></article>')
 
 PAGE = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
@@ -271,7 +315,23 @@ border-radius:10px;padding:0 12px;font:inherit;flex:1;min-width:150px}
 .grid{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:820px){.grid{grid-template-columns:1fr 1fr}}
 .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;
-padding:18px;animation:fade .5s ease both;transition:border-color .15s ease,transform .15s ease}
+padding:0;overflow:hidden;animation:fade .5s ease both;transition:border-color .15s ease,transform .15s ease}
+.cardbody{padding:16px 18px 18px}
+.banner{position:relative;display:flex;align-items:center;gap:14px;min-height:112px;padding:18px;
+border-bottom:1px solid rgba(212,175,55,.55);overflow:hidden;isolation:isolate}
+.banner-art{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.banner-shine{position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.16) 48%,transparent 62%);
+transform:translateX(-70%);animation:shine 5.5s ease-in-out infinite;pointer-events:none}
+.banner-icon{flex:0 0 auto;width:58px;height:58px;display:grid;place-items:center;font-size:1.9rem;border-radius:50%;
+background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+.banner-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.banner-text b{font-size:clamp(1.25rem,5.4vw,1.7rem);font-weight:800;letter-spacing:.04em;line-height:1.05;color:#fff;
+text-shadow:0 2px 14px rgba(0,0,0,.55);overflow-wrap:anywhere}
+.banner-text small{font-size:.72rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.86)}
+.banner-score{margin-left:auto;flex:0 0 auto;font-family:ui-monospace,monospace;font-weight:800;font-size:1.15rem;color:#fff;
+background:rgba(0,0,0,.38);border:1px solid rgba(212,175,55,.7);border-radius:999px;padding:6px 12px}
+.banner-score small{font-size:.68rem;color:rgba(255,255,255,.75)}
+@keyframes shine{0%,55%{transform:translateX(-70%)}85%,100%{transform:translateX(70%)}}
 .card:hover{border-color:#3a4652;transform:translateY(-2px)}
 .cardtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .badge{font-size:.68rem;font-weight:800;letter-spacing:.09em;padding:4px 9px;border-radius:6px;color:#111}
