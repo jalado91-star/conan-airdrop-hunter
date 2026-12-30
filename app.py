@@ -6,7 +6,7 @@ Dexscreener pair data (liquidity, volume, pair age, price change, buy/sell
 txns), keeps a hunt history, and stores the log through the Sprites GitHub
 connector gateway (no token ever lives on the Sprite).
 """
-import base64, html, json, os, time, urllib.request, urllib.error
+import base64, hashlib, html, json, os, time, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(os.environ.get("PORT", "8080"))
@@ -678,7 +678,7 @@ ASSETS = {
         "/RfcQqOE5Y81pNNKwkZaQ/2DKyMGRQhXDSan18gXvhmCCzYts4ZLeHWcCSjnFmTmmDKotc8Fbhc4sQZ0gI402Lum6MKX7IVKu3V5"
         "vI1FSV5QHklmx1crdRWxt05rAZI+JlLTTOysGR3g5CqVH0BfTorgqHalgpLYkwKt4x3vYOaZeYOTAAA="
     ),
-    "bullgem-logo.webp": (
+    "bullgem-logo-v2.webp": (
         "UklGRkQHAABXRUJQVlA4IDgHAAAQJwCdASrAAMAAPj0ejUUiIaEQXVTwIAPEtLdwuUh4je79z/ID"
         "rcvAns/nGvsT92/MzkX4AX41/I/8L+YP5K8cGAD8s/q3+z4ze5H/2vHM+HewB+T/+t6fX+d/lvO5"
         "9B/9P/JfAP/KP61/uf7x+Rnfl/cP2Q/19FLbioOrWE5spM6Lh1avrCotSH1YC4XyZ0XAoTmK2Riw"
@@ -1486,6 +1486,13 @@ ASSETS = {
     ),
 }
 
+# Cache-busting: every /img/ URL carries a content hash, so a replaced
+# banner/logo is a brand-new URL and phone browsers can never serve a
+# stale cached image under the same name again.
+ASSET_V = hashlib.sha256(
+    "".join(sorted(ASSETS.values())).encode()).hexdigest()[:10]
+LOGO_FILE = {"bullgem": "bullgem-logo-v2.webp"}  # renamed 2026-12-30: old gem logo stuck in phone cache
+
 def fetch_json(url, timeout=12):
     req = urllib.request.Request(url, headers={"User-Agent": "conan-airdrop-hunter/2.0"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -1671,8 +1678,8 @@ def profile(l):
         title = (name.split(" \u2014 ")[0].split(" (")[0].strip() or "?").upper()[:14]
         icon, sub = "\U0001f50e", l.get("kind", "meme watch")
         c1, c2, accent = TOKEN_PALETTES[sum(title.encode()) % len(TOKEN_PALETTES)]
-    cover = f"/img/{slug}-banner.webp" if slug else l.get("banner_img", "")
-    logo = f"/img/{slug}-logo.webp" if slug else l.get("logo_img", "")
+    cover = f"/img/{slug}-banner.webp?v={ASSET_V}" if slug else l.get("banner_img", "")
+    logo = ("/img/" + LOGO_FILE.get(slug, f"{slug}-logo.webp") + f"?v={ASSET_V}") if slug else l.get("logo_img", "")
     cover_img = ('<img class=cover-img src="' + html.escape(cover) + '" alt="Banner '
                  + html.escape(title) + '" loading=lazy onerror="this.remove()">') if cover else ""
     if logo:
@@ -1905,6 +1912,7 @@ const tw=setInterval(()=>{tag.textContent=full.slice(0,++ti);if(ti>=full.length)
 
 class H(BaseHTTPRequestHandler):
     def do_GET(self):
+        self.path = self.path.split("?", 1)[0]
         if self.path == "/health":
             return self._send(200, "ok", "text/plain")
         if self.path == "/mascot.webp":
@@ -1956,6 +1964,8 @@ class H(BaseHTTPRequestHandler):
         b = body.encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
+        if ctype == "text/html":
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers(); self.wfile.write(b)
     def log_message(self, *a): pass
